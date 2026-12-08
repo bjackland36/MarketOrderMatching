@@ -9,6 +9,7 @@
  //Include Libraries
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -123,5 +124,50 @@ int main(int argc, char *argv[])
 
 static int replay_orders(FILE *input, int socket_fd)
 {
+    char line[BUFLEN];
+    char reply[BUFLEN];
+    int result = 0;
+    errno = 0;
     
+    while (result == 0 && fgets(line, sizeof(line), input) != NULL)
+    {
+        if (strlen(line) == BUFLEN - 1 && line[BUFLEN - 2] != '\n')
+        {
+            fprintf(stderr, "Order line is too long\n");
+            result = -1;
+        }
+        else if (send_line(socket_fd, line) == -1)
+        {
+            perror("send order");
+            result = -1;
+        }
+        else
+        {
+            int received = receive_line(socket_fd, reply, sizeof(reply));
+
+            if (received == 1)
+            {
+                printf("%s\n", reply);
+                errno = 0; //Clear errno
+            }
+            else if (received == 0)
+            {
+                fprintf(stderr, "Socket closed before replying\n");
+                result = -1;
+            }
+            else
+            {
+                perror("receive reply");
+                result = -1;
+            }
+        }
+    }
+
+    if (result == 0 && errno != 0)
+    {
+        perror("read orders file");
+        result = -1;
+    }
+
+    return result;
 }

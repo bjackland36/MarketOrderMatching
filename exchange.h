@@ -11,8 +11,11 @@
 
 #include <stddef.h>
 
+//Constants
+#define BUFLEN 256
+
 int run_exchange(int socket_fd);
 int send_line(int socket_fd, const char *line);
-int receive_line(int socket_fd, char *buffer, size_t capacity);
+int receive_line(int socket_fd, char *buffer, int capacity);
 
 #endif
