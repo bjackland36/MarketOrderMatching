@@ -17,7 +17,7 @@
 
 #include "exchange.h"
 
-//Declare static functions
+//Declare local functions
 static int replay_orders(FILE *input, int socket_fd);
 
 int main(int argc, char *argv[])
@@ -69,10 +69,9 @@ int main(int argc, char *argv[])
     pid = fork();
 
     //Child
-    //
+    //Keeps sockets[1] and runs the matching engine
     if (pid == 0)
     {
-        // Child keeps sockets[1] and runs the matching engine
         close(sockets[0]);
         fclose(input);
 
@@ -86,19 +85,19 @@ int main(int argc, char *argv[])
     }
 
     //Parent
-    //
+    //Keeps sockets[0] and replays orders
     else if (pid > 0)
     {
-        //Parent keeps sockets[0] and replays orders
         close(sockets[1]);
         int replay_result = replay_orders(input, sockets[0]);
         fclose(input);
-        close(sockets[0]);  /* The child sees EOF after the last order. */
+        close(sockets[0]);
 
         waited = waitpid(pid, &child_status, 0);
-        while (waited == -1 && errno == EINTR)
+        if (waited == -1)
         {
-            waited = waitpid(pid, &child_status, 0);
+            perror("waitpid");
+            exit(1);
         }
 
         if (waited == -1)
