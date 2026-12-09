@@ -1,12 +1,12 @@
 /*
- * File: engine.c
- * Author: Blake Ackland
- * Project: MarketOrderMatching
- * Assignment: CPE2600 Lab 15
- * Section: 131
- * Description: Starts the exchange and replays orders from a text file.
- */
- //Include Libraries
+File: engine.c
+Author: Blake Ackland
+Project: MarketOrderMatching
+Assignment: CPE2600 Lab 15
+Section: 131
+Description: Starts the exchange and replays orders from a text file
+*/
+//Include Libraries
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,6 +20,13 @@
 //Declare local functions
 static int replay_orders(FILE *input, int socket_fd);
 
+/*
+Takes command line arg for file containing order info, then opens that
+ file. A child process runs a order matching engine while a parent
+ process replays orders and prints the child's replies. The two-way
+ communication is possible because of socket pairing. When the file ends,
+ the parent closes its socket and waits for the child to finish.
+*/
 int main(int argc, char *argv[])
 {
     //Declare variables
@@ -100,12 +107,6 @@ int main(int argc, char *argv[])
             exit(1);
         }
 
-        if (waited == -1)
-        {
-            perror("waitpid");
-            exit(1);
-        }
-
         if (replay_result != 0 || child_status != 0)
         {
             exit(1);
@@ -124,6 +125,12 @@ int main(int argc, char *argv[])
     return 0;
 }
 
+/*
+Reads one order at a time from input file (orders.txt) and sends it
+ through the socket_fd. Waits for an prints one exchange reply before
+ reading the next order. Returns 0 when file ends normally or -1 if
+ there is an error reading the file.
+*/
 static int replay_orders(FILE *input, int socket_fd)
 {
     char line[BUFLEN];
