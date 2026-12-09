@@ -117,52 +117,88 @@ int run_exchange(int socket_fd)
 //Send one newline-terminated message. Return 0 on success or -1 on error
 int send_line(int socket_fd, const char *line)
 {
-    /*
-    Set bytes_remaining to the length of line
-Set position to the beginning of line
+    int length = strlen(line);
+    int bytes_remaining = length;
+    const char *position = line;
 
-While bytes remain:
-    Try to send the remaining bytes starting at position
-    If interrupted by a signal (EINTR), retry
-    If the send fails or makes no progress, return -1
-    Advance position by the number of bytes actually sent
-    Subtract that number from bytes_remaining
+    while (bytes_remaining > 0)
+    {
+        int sent = sendto(socket_fd, position, bytes_remaining, MSG_NOSIGNAL, NULL, 0);
 
-If line did not already end in '\n':
-    Send one '\n', retrying on EINTR
-    If that send fails or makes no progress, return -1
+        if (sent == -1 && errno == EINTR)
+        {
+            continue;
+        }
+        if (sent < 1)
+        {
+            return -1;
+        }
 
-Return 0
-    */
+        position += sent;
+        bytes_remaining -= sent;
+    }
+
+    //Add a newline if the line didn't end with one
+    if (length == 0 || line[length - 1] != '\n')
+    {
+        int sent = sendto(socket_fd, "\n", 1, MSG_NOSIGNAL, NULL, 0);
+        while (sent == -1 && errno == EINTR)
+        {
+            sent = sendto(socket_fd, "\n", 1, MSG_NOSIGNAL, NULL, 0);
+        }
+
+        if (sent < 1)
+        {
+            return -1;
+        }
+    }
+
+    return 0;
 }
 
 //Return 1 for a complete line, 0 for clean EOF, or -1 on error
-int receive_line(int socket_fd, char *buffer, int capacity)
+int recv_line(int socket_fd, char *buffer, int capacity)
 {
-    /*
-    If capacity is less than 1, return -1
-Set length to 0
+    if (capacity < 1)
+    {
+        return -1;
+    }
 
-Repeat:
-    Try to read one byte from the socket
+    int length = 0;
 
-    If interrupted by a signal (EINTR), retry
-    If the read fails, return -1
+    while (1)
+    {
+        char c;
+        int received = recvfrom(socket_fd, &c, 1, 0, NULL, NULL);
 
-    If the read returns zero bytes:
-        If length is 0, return 0 for clean EOF
-        Otherwise, return -1 for an unfinished line
+        if (received == -1)
+        {
+            return -1;
+        }
 
-    If the byte is '\n':
-        Store '\0' at buffer[length]
-        Return 1
+        if (received == 0)
+        {
+            if (length == 0)
+            {
+                return 0;
+            }
+            return -1;
+        }
 
-    If length is already capacity - 1:
-        Return -1 because the line is too long
+        if (c == '\n')
+        {
+            buffer[length] = '\0';
+            return 1;
+        }
 
-    Store the byte at buffer[length]
-    Increase length by 1
-    */
+        if (length == capacity - 1)
+        {
+            return -1;
+        }
+
+        buffer[length] = c;
+        length++;
+    }
 }
 
 static int add_order(struct order **book, int id, int shares, double price, int is_buy)
