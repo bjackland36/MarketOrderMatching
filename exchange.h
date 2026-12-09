@@ -16,6 +16,6 @@
 
 int run_exchange(int socket_fd);
 int send_line(int socket_fd, const char *line);
-int receive_line(int socket_fd, char *buffer, int capacity);
+int recv_line(int socket_fd, char *buffer, int capacity);
 
 #endif
