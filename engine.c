@@ -79,7 +79,10 @@ int main(int argc, char *argv[])
         int result = run_exchange(sockets[1]);
 
         close(sockets[1]);
-        return 0;
+        if (result != 0)
+        {
+            exit(1);
+        }
     }
 
     //Parent
@@ -143,7 +146,7 @@ static int replay_orders(FILE *input, int socket_fd)
         }
         else
         {
-            int received = receive_line(socket_fd, reply, sizeof(reply));
+            int received = recv_line(socket_fd, reply, sizeof(reply));
 
             if (received == 1)
             {
