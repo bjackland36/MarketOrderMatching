@@ -41,7 +41,7 @@ int run_exchange(int socket_fd)
         return -1;
     }
 
-    while (result == 0 && (status = receive_line(socket_fd, line, sizeof(line))) == 1)
+    while (result == 0 && (status = recv_line(socket_fd, line, sizeof(line))) == 1)
     {
         if (sscanf(line, "%7s %d %lf %c", action, &shares, &price, &extra) != 3 || (strcmp(side, "BUY") != 0 && strcmp(side, "SELL") != 0) || shares <= 0 || !(price > 0))
         {
@@ -201,12 +201,95 @@ int recv_line(int socket_fd, char *buffer, int capacity)
     }
 }
 
-static int add_order(struct order **book, int id, int shares, double price, int is_buy)
+static int add_order(struct book *book, int id, int shares, double price, int is_buy)
 {
+    struct order *node = malloc(sizeof(*node));
+    if (node == NULL)
+    {
+        perror("malloc");
+        return -1;
+    }
+    (*node).id = id;
+    (*node).shares = shares;
+    (*node).price = price;
 
+    struct order *prev = NULL, *current = (*book).sells;
+    if (is_buy)
+    {
+        current = (*book).buys;
+    }
+
+    while (current != NULL && ((is_buy && (*current).price >= price) || (!is_buy && (*current).price <= price)))
+    {
+        prev = current;
+        current = (*current).next;
+    }
+    (*node).next = current;
+
+    if (prev != NULL)
+    {
+        (*prev).next = node;
+    }
+    else if (is_buy)
+    {
+        (*book).buys = node;
+    }
+    else
+    {
+        (*book).sells = node;
+    }
+    return 0;
 }
 
-static int match_order(struct order **other, int id, int *shares, double price, int is_buy, FILE *log)
+static int match_order(struct book *book, int id, int *shares, double price, int is_buy, FILE *order_log)
 {
+    while (*shares > 0)
+    {
+        struct order *best = (*book).buys;
+        if (is_buy)
+        {
+            best = (*book).sells;
+        }
 
+        if (best == NULL || (is_buy && (*best).price > price) || (!is_buy && (*best).price < price))
+        {
+            return 0;
+        }
+
+        int fill = *shares;
+        int buy_id = (*best).id, sell_id = id;
+        if ((*best).shares < fill)
+        {
+            fill = (*best).shares;
+        }
+        if (is_buy)
+        {
+            buy_id = id;
+            sell_id = (*best).id;
+        }
+
+        time_t current_time = time(NULL);
+        if (fprintf(order_log, "%.8s:  BUYER #%d\tSELLER #%d\t%d shares @ $%.3f\n", ctime(&current_time) + 11, buy_id, sell_id, fill, (*best).price) < 0)
+        {
+            perror("write trades.txt");
+            return -1;
+        }
+
+        *shares -= fill;
+        (*best).shares -= fill;
+
+        if ((*best).shares == 0)
+        {
+            if (is_buy)
+            {
+                (*book).sells = (*best).next;
+            }
+            else
+            {
+                (*book).buys = (*best).next;
+            }
+            free(best);
+        }
+    }
+    return 0;
 }
