@@ -65,43 +65,39 @@ Each fill uses the price of the order already in the book. Any shares left over 
 * Both processes run on the same machine and communicate over a socket pair.
 
 ### Example:
+Sample 'orders.txt':
 
+```console
 SELL 5 101.00
-
 SELL 3 100.00
-
 SELL 4 100.00
-
 BUY 6 101.00
-
 BUY 2 99.00
+```
 
 Order #4 fills 6 of 6 shares immediately. The trade log contains these two fills, shown here without timestamps:
 
+```console
 BUYER #4    SELLER #2    3 shares @ $100.000
-
 BUYER #4    SELLER #3    3 shares @ $100.000
-
+```
 
 The terminal prints one status line as each order is processed. Each line shows the timestamp, order ID, side, quantity, limit price, and how many shares filled immediately.
 
+```console
 Tue Dec  8 22:44:52 2026 - Order #1: SELL 3 @ $100.000 - 0/3 shares filled immediately
-
 Tue Dec  8 22:44:52 2026 - Order #2: BUY  5 @ $100.000 - 3/5 shares filled immediately
-
 Tue Dec  8 22:44:52 2026 - Order #3: SELL 2 @ $99.000  - 2/2 shares filled immediately
-
 Tue Dec  8 22:44:52 2026 - Order #4: SELL 4 @ $101.000 - 0/4 shares filled immediately
+```
 
 The terminal prints the final order book after the last order:
 
+```console
 Unfilled BUY orders:
-
 Order #5: 2 shares @ $99.000
 
 Unfilled SELL orders:
-
 Order #3: 1 shares @ $100.000
-
 Order #1: 5 shares @ $101.000
-
+```

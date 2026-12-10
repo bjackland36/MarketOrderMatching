@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
     //Declare variables
     const char *input_path = NULL;
     int option, child_status;
-    pid_t pid, waited;
+    pid_t pid;
     int sockets[2];
 
     //Get command-line arguments
@@ -100,8 +100,7 @@ int main(int argc, char *argv[])
         fclose(input);
         close(sockets[0]);
 
-        waited = waitpid(pid, &child_status, 0);
-        if (waited == -1)
+        if (waitpid(pid, &child_status, 0) == -1)
         {
             perror("waitpid");
             exit(1);

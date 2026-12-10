@@ -4,8 +4,7 @@ Author: Blake Ackland
 Project: MarketOrderMatching
 Assignment: CPE 2600 Lab 15
 Section: 131
-Description: Matches limit orders, logs order fills, and maintains
-             the order book.
+Description: Matches limit orders, logs order fills, and maintains the order book
  */
 //Include Libraries
 #include <stdio.h>
@@ -17,36 +16,41 @@ Description: Matches limit orders, logs order fills, and maintains
 
 #include "exchange.h"
 
-#define MAX_SHARES 10000
+//define constants
+#define MAX_SHARES 10000 //Maximum amount of shares allowed per order
+#define order_log_fd "tradeLog.txt"
 
-//struct for info about each order
+//One resting order in the book
 struct order
 {
-    int id;
-    int shares;
-    double price;
-    struct order *next;
+    int id; //Order number, assigned in arrival order
+    int shares; //Shares still unfilled
+    double price; //Limit price
+    struct order *next; //Next order in linkedlist
 };
 
-//struct for book info
+//Order book to hold sell and buy orders in memory
 struct book
 {
-    struct order *buys;
-    struct order *sells;
+    struct order *buys; //Buy orders
+    struct order *sells; //Sell orders
 };
 
+//declare helper functions
 static int match_order(struct book *book, int id, int *shares, double price, int is_buy, FILE *order_log);
 static int add_order(struct book *book, int id, int shares, double price, int is_buy);
 
 //Run the exchange until the replay process closes its socket
 int run_exchange(int socket_fd)
 {
+    //Declare local variables
     struct book book = {NULL, NULL};
     char line[BUFLEN], reply[BUFLEN];
     int next_id = 1, result = 0, status = 0, shares;
     double price;
 
-    FILE *order_log = fopen("tradeLog.txt", "w");
+    //Open the trade log and write the session date at the top
+    FILE *order_log = fopen(order_log_fd, "w");
     if (order_log == NULL)
     {
         perror("fopen trades.txt");
@@ -55,14 +59,18 @@ int run_exchange(int socket_fd)
 
     time_t now = time(NULL);
     fprintf(order_log, "Session Summary: %.7s %d %.4s\n", ctime(&now), (*localtime(&now)).tm_mday, ctime(&now) + 20);
+
+    //Read orders until the parent closes the socket
     while (result == 0 && (status = recv_line(socket_fd, line, sizeof(line))) == 1)
     {
+        //Split the line into: BUY/SELL, shares, price
         char *action = strtok(line, " \t\r\n");
         char *shares_str = strtok(NULL, " \t\r\n");
         char *price_str = strtok(NULL, " \t\r\n");
         char *extra = strtok(NULL, " \t\r\n");
         int valid = 0, is_buy = 0;
 
+        //Ensure proper formatting and convert strings to proper datatype
         if (price_str != NULL && extra == NULL)
         {
             char *shares_end, *price_end;
@@ -77,11 +85,13 @@ int run_exchange(int socket_fd)
             }
         }
 
+        //Reject anything that isn't BUY/SELL, a whole number of shares, and a positive price
         if (!valid)
         {
             snprintf(reply, sizeof(reply), "ERROR: invalid order");
         }
 
+        //Match against the book, then rest any unfilled shares
         else
         {
             int id = next_id++;
@@ -96,6 +106,7 @@ int run_exchange(int socket_fd)
             snprintf(reply, sizeof(reply), "%.24s - Order #%d: %-4s %d @ $%-7.3f - %d/%d shares filled immediately", ctime(&current_time), id, action, shares, price, shares - remaining, shares);
         }
 
+        //Send the reply back to the parent
         if (result == 0 && send_line(socket_fd, reply) == -1)
         {
             perror("send reply");
@@ -103,6 +114,7 @@ int run_exchange(int socket_fd)
         }
     }
 
+    //Print and free the orders that never matched
     struct order *buys = book.buys, *sells = book.sells;
     if (status == -1)
     {
@@ -141,6 +153,7 @@ int run_exchange(int socket_fd)
         sells = next;
     }
 
+    //close order log
     if (fclose(order_log) != 0)
     {
         perror("close trades.txt");
@@ -149,13 +162,15 @@ int run_exchange(int socket_fd)
     return result;
 }
 
-//Send one message. Return 0 on success or -1 on error
+//Send a message, adding a newline if missing
 int send_line(int socket_fd, const char *line)
 {
+    //Declare variables
     int length = strlen(line);
     int bytes_remaining = length;
     const char *position = line;
 
+    //send may only send part of the data, so keep sending until nothing remains
     while (bytes_remaining > 0)
     {
         int sent = sendto(socket_fd, position, bytes_remaining, 0, NULL, 0);
@@ -191,7 +206,7 @@ int send_line(int socket_fd, const char *line)
     return 0;
 }
 
-//Return 1 for a complete line, 0 for end of file, or -1 on error
+//Read one line, one byte at a time so it never consumes part of the next line
 int recv_line(int socket_fd, char *buffer, int capacity)
 {
     if (capacity < 1)
@@ -201,6 +216,7 @@ int recv_line(int socket_fd, char *buffer, int capacity)
 
     int length = 0;
 
+    //Loop until line is received
     while (1)
     {
         char c;
@@ -236,8 +252,10 @@ int recv_line(int socket_fd, char *buffer, int capacity)
     }
 }
 
+//Insert order into sorted list, skip past orders with equal or better price so the new order goes after them
 static int add_order(struct book *book, int id, int shares, double price, int is_buy)
 {
+    //Allocate node to linkedlist in memory
     struct order *node = malloc(sizeof(*node));
     if (node == NULL)
     {
@@ -277,9 +295,11 @@ static int add_order(struct book *book, int id, int shares, double price, int is
     return 0;
 }
 
+//Fill new order against best resting orders on the opposite side
 static int match_order(struct book *book, int id, int *shares, double price,
                         int is_buy, FILE *order_log)
 {
+    //Look through linkedlist if linkedlist is not empty
     while (*shares > 0)
     {
         struct order *best = (*book).buys;
@@ -307,7 +327,7 @@ static int match_order(struct book *book, int id, int *shares, double price,
 
         struct timespec now;
         clock_gettime(CLOCK_REALTIME, &now);
-        if (fprintf(order_log, "%.8s.%4ld:  BUYER #%d\tSELLER #%d\t%d shares @$%.3f\n",
+        if (fprintf(order_log, "%.8s.%4ld:  BUYER #%d\tSELLER #%d\t%d shares @ $%.3f\n",
             ctime(&now.tv_sec) + 11, now.tv_nsec, buy_id, sell_id, fill, (*best).price) < 0)
         {
             perror("write tradeLog.txt");
