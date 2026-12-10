@@ -65,7 +65,7 @@ int main(int argc, char *argv[])
         exit(1);
     }
 
-    //NEW IPC TECHNIQUE: socketpair()
+    //New IPC technique: socketpair()
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == -1)
     {
         perror("socketpair");
@@ -112,6 +112,7 @@ int main(int argc, char *argv[])
         }
     }
 
+    //Close sockets and input on error
     else
     {
         perror("fork");
@@ -132,11 +133,13 @@ Reads one order at a time from input file (orders.txt) and sends it
 */
 static int replay_orders(FILE *input, int socket_fd)
 {
+    //Declare variables
     char line[BUFLEN];
     char reply[BUFLEN];
     int result = 0;
     errno = 0;
     
+    //get an order replay line
     while (result == 0 && fgets(line, sizeof(line), input) != NULL)
     {
         if (strlen(line) == BUFLEN - 1 && line[BUFLEN - 2] != '\n')
